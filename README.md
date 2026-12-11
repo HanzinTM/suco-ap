@@ -4,6 +4,12 @@ Auto poção para Mu Online. Enquanto está **ATIVO**, o Suco AP pressiona Q, W 
 
 O programa é feito para o cliente do Mu Online no Windows. As teclas saem por `SendInput` com o código de varredura do teclado (scan code), que é o que o jogo costuma enxergar. O visual é original: verde-mar, oceano escuro e vermelho. Não há arte, nome nem arquivo de terceiros.
 
+## Download
+
+A versão pronta está nas [Releases](https://github.com/HanzinTM/suco-ap/releases). Baixe o `SucoAP.exe` da release mais recente. Não precisa instalar Python nem gerar o arquivo.
+
+O executável não tem assinatura digital. O Windows SmartScreen ou o antivírus pode avisar que o programa é desconhecido ou perigoso. Isso é comum em executáveis gerados pelo PyInstaller e que ainda não foram assinados. Se você confia neste repositório, no SmartScreen escolha **Mais informações** e depois **Executar assim mesmo**.
+
 ## O que dá para configurar
 
 - Ligar ou desligar Q, W e E, cada uma por conta própria.
@@ -16,11 +22,12 @@ O estado aparece grande na janela: **ATIVO** ou **INATIVO**.
 
 ## Requisitos
 
+Para usar o `SucoAP.exe` baixado na release:
+
 - Windows 10 ou 11, 64 bits
-- Python 3.11 ou mais novo, com a opção "Add python.exe to PATH" marcada no instalador
 - O Mu Online aberto e com a janela em foco na hora de beber poção
 
-O `.exe` é gerado no próprio Windows. O script de build instala o PyInstaller.
+Para rodar a partir do código-fonte, também é preciso Python 3.11 ou mais novo, com a opção "Add python.exe to PATH" marcada no instalador.
 
 ## Instalar e rodar
 
@@ -100,6 +107,8 @@ python -m pytest
 Os testes cobrem a leitura e a gravação do JSON, o intervalo de cada tecla (inclusive não disparar uma rajada quando o relógio atrasa), o escalonamento inicial, o atalho e o formato da estrutura `INPUT` de 40 bytes usada no `SendInput` de 64 bits. Eles não apertam teclas de verdade.
 
 ## Gerar o SucoAP.exe
+
+Quem só quer usar o programa pode baixar o arquivo na seção [Download](#download). O passo abaixo é para quem prefere gerar o exe na própria máquina.
 
 No Windows, na pasta do projeto, com o Python no PATH:
 
