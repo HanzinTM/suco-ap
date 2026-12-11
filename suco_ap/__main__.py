@@ -1,10 +1,10 @@
 """Ponto de entrada: python -m suco_ap."""
 
-from suco_ap import __version__
+from suco_ap.gui import run
 
 
 def main() -> None:
-    print(f"Suco AP {__version__}")
+    run()
 
 
 if __name__ == "__main__":
