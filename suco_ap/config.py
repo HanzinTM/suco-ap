@@ -12,25 +12,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-POTION_KEYS: tuple[str, ...] = ("q", "w", "e")
+from suco_ap.hotkey_names import is_modifier
 
-_MODIFIER_KEYS = frozenset(
-    {
-        "ctrl",
-        "ctrl_l",
-        "ctrl_r",
-        "alt",
-        "alt_l",
-        "alt_r",
-        "alt_gr",
-        "shift",
-        "shift_l",
-        "shift_r",
-        "cmd",
-        "cmd_l",
-        "cmd_r",
-    }
-)
+POTION_KEYS: tuple[str, ...] = ("q", "w", "e")
 
 MIN_COOLDOWN_MS = 50
 MAX_COOLDOWN_MS = 600_000
@@ -146,7 +130,7 @@ def parse_hold_ms(value: str) -> int:
 
 def parse_hotkey(value: str) -> str:
     name = str(value).strip().lower()
-    if not name or name in _MODIFIER_KEYS:
+    if not name or is_modifier(name):
         raise ConfigError("Escolha uma tecla que não seja só modificadora.")
     if any(character not in "abcdefghijklmnopqrstuvwxyz0123456789_" for character in name):
         raise ConfigError("Esse atalho não é uma tecla reconhecida.")
