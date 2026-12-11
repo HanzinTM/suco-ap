@@ -16,11 +16,11 @@ from suco_ap.hotkey_names import is_modifier
 
 POTION_KEYS: tuple[str, ...] = ("q", "w", "e")
 
-MIN_COOLDOWN_MS = 50
+MIN_COOLDOWN_MS = 5
 MAX_COOLDOWN_MS = 600_000
 DEFAULT_COOLDOWN_MS = 1000
 
-MIN_HOLD_MS = 10
+MIN_HOLD_MS = 0
 MAX_HOLD_MS = 200
 DEFAULT_HOLD_MS = 40
 

@@ -65,19 +65,19 @@ def test_corrupt_file_returns_default(tmp_path):
 def test_load_clamps_out_of_range_values():
     loaded = config_from_dict(
         {
-            "hold_ms": 1,
+            "hold_ms": -3,
             "hotkey_mode": "outro",
             "toggle_hotkey": "q",
             "start_hotkey": "pause",
             "stop_hotkey": "pause",
-            "keys": [{"key": "q", "enabled": "não", "cooldown_ms": 10}],
+            "keys": [{"key": "q", "enabled": "não", "cooldown_ms": 3}],
         }
     )
-    assert loaded.hold_ms == 10
+    assert loaded.hold_ms == 0
     assert loaded.hotkey_mode == "toggle"
     assert loaded.toggle_hotkey == "f8"
     assert loaded.binding("q").enabled is False
-    assert loaded.binding("q").cooldown_ms == 50
+    assert loaded.binding("q").cooldown_ms == 5
     assert loaded.start_hotkey != loaded.stop_hotkey
 
 
@@ -98,7 +98,7 @@ def test_windows_config_path_uses_appdata(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize(
     "raw",
-    ["abc", "10", "600001", "", "1000.5", "  "],
+    ["abc", "4", "600001", "", "1000.5", "  "],
 )
 def test_parse_cooldown_rejects_bad_values(raw):
     with pytest.raises(ConfigError):
@@ -106,14 +106,15 @@ def test_parse_cooldown_rejects_bad_values(raw):
 
 
 def test_parse_cooldown_accepts_bounds():
-    assert parse_cooldown_ms(" 50 ") == 50
+    assert parse_cooldown_ms(" 5 ") == 5
     assert parse_cooldown_ms("600000") == 600_000
 
 
 def test_parse_hold_and_hotkey():
+    assert parse_hold_ms("0") == 0
     assert parse_hold_ms("40") == 40
     with pytest.raises(ConfigError):
-        parse_hold_ms("9")
+        parse_hold_ms("-1")
     assert parse_hotkey(" F8 ") == "f8"
     with pytest.raises(ConfigError):
         parse_hotkey("q")

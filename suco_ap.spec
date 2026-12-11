@@ -18,6 +18,10 @@ if sys.platform != "win32":
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 datas = collect_data_files("customtkinter")
+datas += [
+    ("assets/pyke.ico", "assets"),
+    ("assets/pyke.png", "assets"),
+]
 hidden = collect_submodules("customtkinter")
 hidden += [
     "pynput.keyboard._win32",
@@ -59,4 +63,5 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     uac_admin=False,
+    icon="assets/pyke.ico",
 )

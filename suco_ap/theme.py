@@ -1,7 +1,7 @@
 """Paleta e marcas desenhadas do Suco AP.
 
-Verde-mar, oceano fundo e vermelho de sangue. As formas são originais:
-não há arte, nome ou arquivo de terceiros.
+Verde-mar, oceano fundo e vermelho de sangue. O arpão desenhado aqui é
+original. O ícone da janela é o retrato do Pyke, à parte deste módulo.
 """
 
 from __future__ import annotations

@@ -2,7 +2,9 @@
 
 Auto poção para Mu Online. Enquanto está **ATIVO**, o Suco AP pressiona Q, W e E no intervalo que você escolher, para usar as poções sozinho. A janela é em português.
 
-O programa é feito para o cliente do Mu Online no Windows. As teclas saem por `SendInput` com o código de varredura do teclado (scan code), que é o que o jogo costuma enxergar. O visual é original: verde-mar, oceano escuro e vermelho. Não há arte, nome nem arquivo de terceiros.
+O programa é feito para o cliente do Mu Online no Windows. As teclas saem por `SendInput` com o código de varredura do teclado (scan code), que é o que o jogo costuma enxergar. O visual da janela é original: verde-mar, oceano escuro e vermelho.
+
+O ícone da janela e do `SucoAP.exe` é o retrato oficial do campeão Pyke, baixado do Data Dragon da Riot Games. A imagem pertence à Riot Games. Este projeto é um trabalho de fã, sem fins comerciais, e não é endossado pela Riot.
 
 ## Download
 
@@ -13,8 +15,8 @@ O executável não tem assinatura digital. O Windows SmartScreen ou o antivírus
 ## O que dá para configurar
 
 - Ligar ou desligar Q, W e E, cada uma por conta própria.
-- O intervalo de cada tecla, em milissegundos (de 50 a 600000).
-- A duração do toque, em milissegundos (de 10 a 200). O padrão é 40. Se o Mu ignorar o aperto, aumente.
+- O intervalo de cada tecla, em milissegundos (de 5 a 600000).
+- A duração do toque, em milissegundos (de 0 a 200). O padrão é 40. Zero solta a tecla na hora. Se o Mu ignorar o aperto, aumente.
 - Um atalho global para alternar ligado/desligado, ou um atalho para iniciar e outro para parar.
 - Tudo isso volta na próxima abertura.
 

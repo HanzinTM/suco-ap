@@ -23,6 +23,7 @@ from suco_ap.config import (
 )
 from suco_ap.hotkey_names import display_hotkey
 from suco_ap.hotkeys import HotkeyService
+from suco_ap.paths import asset_path
 from suco_ap.repeater import Repeater
 from suco_ap.sender import SendInputSender
 from suco_ap.theme import (
@@ -82,6 +83,8 @@ class SucoApp(ctk.CTk):
         self.title("Suco AP")
         self.geometry("540x820")
         self.minsize(500, 760)
+        self._icon_image = None
+        self._apply_window_icon()
         self._fonts()
         self._build()
 
@@ -116,6 +119,22 @@ class SucoApp(ctk.CTk):
         height = max(self.winfo_reqheight() + 8, 760)
         self.minsize(500, height)
         self.geometry(f"540x{height}")
+
+    def _apply_window_icon(self) -> None:
+        ico = asset_path("pyke.ico")
+        png = asset_path("pyke.png")
+        if ico.is_file():
+            try:
+                self.iconbitmap(default=str(ico))
+            except tk.TclError:
+                pass
+        if png.is_file():
+            try:
+                image = tk.PhotoImage(file=str(png))
+            except tk.TclError:
+                return
+            self._icon_image = image
+            self.iconphoto(True, image)
 
     def _fonts(self) -> None:
         family = _ui_family()
