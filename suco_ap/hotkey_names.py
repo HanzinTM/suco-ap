@@ -49,6 +49,8 @@ _FRIENDLY = {
     "menu": "Menu",
     "scroll_lock": "Scroll Lock",
     "num_lock": "Num Lock",
+    "xbutton1": "Botão lateral 1",
+    "xbutton2": "Botão lateral 2",
 }
 
 

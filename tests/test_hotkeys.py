@@ -4,6 +4,7 @@ from suco_ap.hotkey_names import (
     display_hotkey,
     name_from_key_event,
 )
+from suco_ap.poller import AsyncKeyPoller
 from suco_ap.hotkeys import HotkeyService
 
 
@@ -26,6 +27,7 @@ def test_key_event_names_and_labels():
     assert name_from_key_event(FakeKey(char=" ")) == "space"
     assert name_from_key_event(FakeKey(name="f8")) == "f8"
     assert display_hotkey("f8") == "F8"
+    assert display_hotkey("xbutton1") == "Botão lateral 1"
     assert display_hotkey("space") == "Espaço"
     assert classify_capture("shift_l") == "ignore"
     assert classify_capture("esc") == "cancel"
@@ -73,3 +75,35 @@ def test_hotkey_service_toggles_once_per_press_and_can_capture():
     service._on_press(FakeKey(name="f6"))
     service._on_press(FakeKey(name="f7"))
     assert calls[-2:] == ["start", "stop"]
+    before = list(calls)
+    service._handle_name("a")
+    assert calls == before
+
+
+def test_poller_and_hook_share_the_same_edge_so_they_do_not_double_toggle():
+    calls: list[object] = []
+    service = HotkeyService(
+        on_toggle=lambda: calls.append("toggle"),
+        on_start=lambda: calls.append("start"),
+        on_stop=lambda: calls.append("stop"),
+        on_capture=lambda name: calls.append(("cap", name)),
+    )
+    service.configure("toggle", "xbutton1", "f6", "f7")
+
+    class Reader:
+        def __init__(self) -> None:
+            self.down: set[int] = set()
+
+        def __call__(self, vk: int) -> bool:
+            return vk in self.down
+
+    reader = Reader()
+    poller = AsyncKeyPoller(
+        on_press=service._handle_name,
+        reader=reader,
+        keys=(("xbutton1", 0x05),),
+    )
+    reader.down.add(0x05)
+    poller.poll_once()
+    service._handle_name("xbutton1")
+    assert calls == ["toggle"]
