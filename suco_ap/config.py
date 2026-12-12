@@ -28,6 +28,10 @@ DEFAULT_TOGGLE_HOTKEY = "f8"
 DEFAULT_START_HOTKEY = "f8"
 DEFAULT_STOP_HOTKEY = "f9"
 
+SEND_METHODS = ("scancode", "vk_scancode", "keybd_event", "message")
+DEFAULT_SEND_METHOD = "scancode"
+DEFAULT_WINDOW_TITLE = "MU"
+
 HOTKEY_MODES = ("toggle", "separate")
 
 
@@ -50,6 +54,8 @@ class AppConfig:
     toggle_hotkey: str
     start_hotkey: str
     stop_hotkey: str
+    send_method: str
+    window_title: str
 
     def binding(self, key: str) -> KeyBinding:
         for item in self.keys:
@@ -65,6 +71,8 @@ class AppConfig:
             "toggle_hotkey": self.toggle_hotkey,
             "start_hotkey": self.start_hotkey,
             "stop_hotkey": self.stop_hotkey,
+            "send_method": self.send_method,
+            "window_title": self.window_title,
             "keys": [
                 {
                     "key": item.key,
@@ -88,6 +96,8 @@ def default_config() -> AppConfig:
         toggle_hotkey=DEFAULT_TOGGLE_HOTKEY,
         start_hotkey=DEFAULT_START_HOTKEY,
         stop_hotkey=DEFAULT_STOP_HOTKEY,
+        send_method=DEFAULT_SEND_METHOD,
+        window_title=DEFAULT_WINDOW_TITLE,
     )
 
 
@@ -141,6 +151,22 @@ def parse_hotkey(value: str) -> str:
     return name
 
 
+def parse_send_method(value: str) -> str:
+    method = str(value).strip().lower()
+    if method not in SEND_METHODS:
+        raise ConfigError("Escolha um modo de envio da lista.")
+    return method
+
+
+def parse_window_title(value: str) -> str:
+    text = str(value).strip()
+    if not text:
+        raise ConfigError("Informe parte do título da janela do Mu, por exemplo MU.")
+    if len(text) > 200:
+        raise ConfigError("O título da janela é longo demais.")
+    return text
+
+
 def load_config(path: Path | None = None) -> AppConfig:
     target = path if path is not None else default_config_path()
     if not target.exists():
@@ -184,6 +210,8 @@ def config_from_dict(data: object) -> AppConfig:
         toggle_hotkey=_hotkey_or(data.get("toggle_hotkey"), base.toggle_hotkey),
         start_hotkey=start,
         stop_hotkey=stop,
+        send_method=_method_or(data.get("send_method"), base.send_method),
+        window_title=_title_or(data.get("window_title"), base.window_title),
     )
 
 
@@ -217,6 +245,20 @@ def _keys_from(raw: object, defaults: tuple[KeyBinding, ...]) -> tuple[KeyBindin
                 ),
             )
     return tuple(found[name] for name in POTION_KEYS)
+
+
+def _method_or(value: object, fallback: str) -> str:
+    try:
+        return parse_send_method(str(value))
+    except ConfigError:
+        return fallback
+
+
+def _title_or(value: object, fallback: str) -> str:
+    try:
+        return parse_window_title(str(value))
+    except ConfigError:
+        return fallback
 
 
 def _hotkey_or(value: object, fallback: str) -> str:

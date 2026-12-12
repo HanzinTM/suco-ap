@@ -14,6 +14,8 @@ from suco_ap.config import (
     parse_cooldown_ms,
     parse_hold_ms,
     parse_hotkey,
+    parse_send_method,
+    parse_window_title,
     save_config,
 )
 
@@ -120,6 +122,19 @@ def test_parse_hold_and_hotkey():
         parse_hotkey("q")
     with pytest.raises(ConfigError):
         parse_hotkey("shift_l")
+
+
+def test_send_method_and_window_title_roundtrip_and_fallback():
+    loaded = config_from_dict({"send_method": "message", "window_title": "Mu Online"})
+    assert loaded.send_method == "message"
+    assert loaded.window_title == "Mu Online"
+    fallback = config_from_dict({"send_method": "driver", "window_title": "  "})
+    assert fallback.send_method == "scancode"
+    assert fallback.window_title == "MU"
+    assert parse_send_method("keybd_event") == "keybd_event"
+    assert parse_window_title(" MU ") == "MU"
+    with pytest.raises(ConfigError):
+        parse_send_method("injetor")
 
 
 def test_describe_active_lists_enabled_keys():

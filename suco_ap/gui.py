@@ -25,7 +25,7 @@ from suco_ap.hotkey_names import display_hotkey
 from suco_ap.hotkeys import HotkeyService
 from suco_ap.paths import asset_path
 from suco_ap.repeater import Repeater
-from suco_ap.sender import SendInputSender
+from suco_ap.sender import KeySender
 from suco_ap.theme import (
     BLOOD,
     BLOOD_BRIGHT,
@@ -89,7 +89,7 @@ class SucoApp(ctk.CTk):
         self._build()
 
         self.repeater = Repeater(
-            sender or SendInputSender(),
+            sender or KeySender(),
             hold_ms=self.config.hold_ms,
             on_error=self._on_sender_error,
         )
@@ -494,6 +494,10 @@ class SucoApp(ctk.CTk):
         save_config(self.config, self.config_path)
         self.repeater.hold_ms = self.config.hold_ms
         self.repeater.update_bindings(self.config.keys)
+        output = self.repeater.sender
+        if hasattr(output, "method"):
+            output.method = self.config.send_method
+            output.window_title = self.config.window_title
         self.hotkeys.configure(
             self.config.hotkey_mode,
             self.config.toggle_hotkey,
@@ -529,6 +533,8 @@ class SucoApp(ctk.CTk):
             toggle_hotkey=toggle,
             start_hotkey=start,
             stop_hotkey=stop,
+            send_method=self.config.send_method,
+            window_title=self.config.window_title,
         )
 
     def _on_switch(self, key: str) -> None:
