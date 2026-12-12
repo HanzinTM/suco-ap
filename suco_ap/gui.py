@@ -589,8 +589,8 @@ class SucoApp(ctk.CTk):
         ctk.CTkLabel(
             footer,
             text=(
-                "Se o Mu Online estiver como administrador, abra o Suco AP "
-                "como administrador também."
+                "O SucoAP.exe pede administrador ao abrir. Se rodar pelo Python "
+                "e o Mu estiver elevado, abra este programa como administrador também."
             ),
             font=self.font_small,
             text_color=MIST,

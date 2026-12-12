@@ -5,9 +5,8 @@ Na pasta do projeto, no Windows:
 
     python -m PyInstaller --noconfirm --clean suco_ap.spec
 
-O arquivo sai em dist/SucoAP.exe. uac_admin fica desligado de propósito:
-quem joga com o Mu elevado abre o exe pelo botão direito, "Executar como
-administrador". Troque para True se quiser que o exe sempre peça elevação.
+O arquivo sai em dist/SucoAP.exe. uac_admin pede administrador na abertura,
+porque o Mu Online elevado não recebe tecla nem atalho de um programa comum.
 """
 
 import sys
@@ -62,6 +61,6 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    uac_admin=False,
+    uac_admin=True,
     icon="assets/pyke.ico",
 )
