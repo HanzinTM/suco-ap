@@ -16,7 +16,7 @@ O executável não tem assinatura digital. O Windows SmartScreen ou o antivírus
 
 - Ligar ou desligar Q, W e E, cada uma por conta própria.
 - O intervalo de cada tecla, em milissegundos (de 5 a 600000).
-- A duração do toque, em milissegundos (de 0 a 200). O padrão é 40. Zero solta a tecla na hora. Se o Mu ignorar o aperto, aumente.
+- A duração do toque, em milissegundos (de 0 a 200). O padrão é 40, e o recomendado no Mu fica entre 30 e 50. Zero solta a tecla na hora e o jogo costuma ignorar.
 - Um atalho global para alternar ligado/desligado, ou um atalho para iniciar e outro para parar.
 - Tudo isso volta na próxima abertura.
 
@@ -69,33 +69,24 @@ No Windows:
 
 Para usar outro arquivo, defina a variável `SUCO_AP_CONFIG` com o caminho completo.
 
-## Por que SendInput com scan code
+## Se não ligar dentro do Mu
 
-O Mu Online lê o teclado pelo DirectInput. Mandar só a tecla virtual, ou uma mensagem `WM_KEYDOWN` para a janela, muitas vezes não faz o personagem beber a poção.
+Alguns clientes leem o teclado pelo DirectInput e o anti-cheat (GameGuard ou proteção própria do servidor) engole o gancho global. Por isso o atalho padrão não depende só desse gancho: o Suco AP também consulta `GetAsyncKeyState` cerca de 12 vezes por segundo. A tecla física, e os botões laterais do mouse, continuam visíveis com o jogo na frente. Segurar a tecla não fica ligando e desligando.
 
-Cada aperto chama `SendInput` assim:
+Se o F8 não fizer nada com o Mu aberto:
 
-- `type` = `INPUT_KEYBOARD`
-- `wVk` = 0
-- `wScan` = código de varredura da tecla (conjunto 1)
-- para descer: `dwFlags` = `KEYEVENTF_SCANCODE`
-- para soltar: `dwFlags` = `KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP`
+1. Olhe a linha **Atalho** na janela. Se ela não mudar para "Atalho detectado", o jogo está engolindo até a leitura do teclado. Capture um **botão lateral do mouse** como atalho.
+2. Se o atalho aparece como detectado e mesmo assim a poção não sai, o problema é o envio. Em **Envio para o Mu**, experimente os quatro modos, um de cada vez, e clique em **Testar**:
+   - **SendInput (scan code)** — o padrão. É o que mais clientes de DirectInput enxergam.
+   - **SendInput (virtual + scan code)** — manda o código virtual e o scan code juntos.
+   - **keybd_event** — o caminho antigo do Windows.
+   - **Mensagem na janela (PostMessage)** — manda `WM_KEYDOWN` / `WM_KEYUP` direto para a janela, com scan code e contagem de repetição no `lParam`. Funciona mesmo sem o jogo em foco. Escolha a janela na lista; o padrão procura um título que contenha `MU`.
+3. Deixe a **duração do toque** entre 30 e 50 ms. O padrão é 40. Zero é permitido, mas o DirectInput costuma ignorar um toque que sobe na hora.
+4. Abra `%APPDATA%\SucoAP\log.txt`. Cada detecção de atalho e cada envio ficam lá. Dá para ver qual das duas partes falhou.
 
-O scan code vem de `MapVirtualKeyW`, então acompanha o layout do Windows. Se essa chamada não devolver nada, o programa usa a tabela de Q, W e E (`0x10`, `0x11`, `0x12`). Essas posições são as mesmas no teclado ABNT2 e no QWERTY americano.
+O `SucoAP.exe` pede administrador ao abrir. Os dois programas precisam estar no mesmo nível, senão o Windows não entrega tecla nem leitura de atalho para o jogo elevado.
 
-É o mesmo caminho da biblioteca `pydirectinput`. O código está em `suco_ap/sender.py` em vez de depender dela, para o tempo entre descer e soltar a tecla ficar explícito. O Mu costuma ignorar um toque que sobe rápido demais.
-
-O atalho global usa o `pynput`, que no Windows instala um gancho de teclado de baixo nível. Por isso o F8 funciona com o jogo na frente. A repetição automática do teclado não fica ligando e desligando o programa.
-
-### Administrador
-
-Se o Mu Online foi aberto como administrador, o Windows não entrega tecla simulada nem gancho de teclado para um programa comum. Os dois precisam estar no mesmo nível.
-
-Feche o Suco AP e abra de novo com o botão direito, **Executar como administrador**. O mesmo vale para o `SucoAP.exe`.
-
-O executável deste projeto **não** pede administrador sozinho. Se quiser que ele sempre eleve, troque `uac_admin=False` por `uac_admin=True` em `suco_ap.spec` e gere de novo.
-
-Um cliente com proteção que bloqueia teclado simulado pode ignorar o `SendInput`. O Suco AP não tenta furar esse tipo de proteção.
+Se o anti-cheat bloquear todo teclado simulado, nenhum desses modos vai fazer o personagem beber poção. Isso fica fora do que o Suco AP pode fazer: o programa não mexe na memória do jogo e não tenta furar a proteção.
 
 ## Testes
 
@@ -106,7 +97,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-Os testes cobrem a leitura e a gravação do JSON, o intervalo de cada tecla (inclusive não disparar uma rajada quando o relógio atrasa), o escalonamento inicial, o atalho e o formato da estrutura `INPUT` de 40 bytes usada no `SendInput` de 64 bits. Eles não apertam teclas de verdade.
+Os testes cobrem a configuração, o intervalo de cada tecla, a borda do atalho (inclusive botão lateral do mouse, sem disparar duas vezes), o `lParam` da mensagem para a janela, o log e o formato da estrutura `INPUT` de 40 bytes. Eles não apertam teclas de verdade.
 
 ## Gerar o SucoAP.exe
 
@@ -133,8 +124,10 @@ O build precisa ser feito no Windows. O spec recusa rodar em outro sistema.
 - `suco_ap/gui.py` — janela
 - `suco_ap/config.py` — configuração em JSON
 - `suco_ap/repeater.py` — laço dos intervalos
-- `suco_ap/sender.py` — `SendInput` com scan code
+- `suco_ap/sender.py` — SendInput, keybd_event e PostMessage
 - `suco_ap/hotkeys.py` — atalho global
+- `suco_ap/poller.py` — leitura por GetAsyncKeyState
+- `suco_ap/log.py` — registro em log.txt
 - `suco_ap/theme.py` — cores e o emblema desenhado
 
 ## Aviso
