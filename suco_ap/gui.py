@@ -10,6 +10,7 @@ import customtkinter as ctk
 
 from suco_ap.config import (
     POTION_KEYS,
+    SEND_METHODS,
     AppConfig,
     ConfigError,
     KeyBinding,
@@ -19,13 +20,16 @@ from suco_ap.config import (
     parse_cooldown_ms,
     parse_hold_ms,
     parse_hotkey,
+    parse_send_method,
+    parse_window_title,
     save_config,
 )
+from suco_ap.log import FileLog
 from suco_ap.hotkey_names import display_hotkey
 from suco_ap.hotkeys import HotkeyService
 from suco_ap.paths import asset_path
 from suco_ap.repeater import Repeater
-from suco_ap.sender import KeySender
+from suco_ap.sender import KeySender, list_window_titles
 from suco_ap.theme import (
     BLOOD,
     BLOOD_BRIGHT,
@@ -44,6 +48,14 @@ from suco_ap.theme import (
     draw_lamp,
     draw_mark,
 )
+
+
+SEND_LABELS = {
+    "scancode": "SendInput (scan code)",
+    "vk_scancode": "SendInput (virtual + scan code)",
+    "keybd_event": "keybd_event",
+    "message": "Mensagem na janela (PostMessage)",
+}
 
 
 def run() -> None:
@@ -72,6 +84,7 @@ class SucoApp(ctk.CTk):
         super().__init__(fg_color=OCEAN)
         self.config_path = config_path or default_config_path()
         self.config = load_config(self.config_path)
+        self.log = FileLog(self.config_path.with_name("log.txt"))
         self._active = False
         self._capture_slot: str | None = None
         self.hotkey_values = {
@@ -88,8 +101,11 @@ class SucoApp(ctk.CTk):
         self._fonts()
         self._build()
 
+        backend = sender or KeySender()
+        if hasattr(backend, "logger") and getattr(backend, "logger", None) is None:
+            backend.logger = self.log
         self.repeater = Repeater(
-            sender or KeySender(),
+            backend,
             hold_ms=self.config.hold_ms,
             on_error=self._on_sender_error,
         )
@@ -98,6 +114,7 @@ class SucoApp(ctk.CTk):
             on_start=lambda: self._later(self.start_repetition),
             on_stop=lambda: self._later(self.stop_repetition),
             on_capture=lambda name: self._later(lambda: self._apply_capture(name)),
+            on_detected=lambda name: self._later(lambda detected=name: self._note_hotkey(detected)),
         )
         self._apply_mode_visibility()
         self._show_active(False)
@@ -115,10 +132,8 @@ class SucoApp(ctk.CTk):
                 )
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.bind("<Escape>", self._on_escape)
-        self.update_idletasks()
-        height = max(self.winfo_reqheight() + 8, 760)
-        self.minsize(500, height)
-        self.geometry(f"540x{height}")
+        self.minsize(500, 720)
+        self.geometry("540x860")
 
     def _apply_window_icon(self) -> None:
         ico = asset_path("pyke.ico")
@@ -153,10 +168,17 @@ class SucoApp(ctk.CTk):
 
         self._build_header()
         self._build_status()
-        content = ctk.CTkFrame(self, fg_color=OCEAN)
-        content.pack(side="top", fill="x", padx=20, pady=(4, 0))
+        content = ctk.CTkScrollableFrame(
+            self,
+            height=430,
+            fg_color=OCEAN,
+            scrollbar_button_color=TEAL,
+            scrollbar_button_hover_color=TEAL_BRIGHT,
+        )
+        content.pack(side="top", fill="both", expand=True, padx=12, pady=(4, 0))
         self._build_keys(content)
         self._build_hotkeys(content)
+        self._build_output(content)
         self._build_actions()
         self._build_footer()
 
@@ -248,7 +270,7 @@ class SucoApp(ctk.CTk):
         ctk.CTkLabel(hold, text="ms", font=self.font_body, text_color=MIST).pack(side="left")
         ctk.CTkLabel(
             card,
-            text="Tempo com a tecla abaixada. Aumente se o Mu não registrar o aperto.",
+            text="Padrão de 40 ms. Zero é permitido, mas o Mu costuma ignorar um toque tão curto.",
             font=self.font_small,
             text_color=MIST,
             wraplength=430,
@@ -338,7 +360,10 @@ class SucoApp(ctk.CTk):
         self.stop_row = self._hotkey_row("Atalho para parar", "stop")
         ctk.CTkLabel(
             card,
-            text="O atalho funciona com a janela do Mu na frente. Esc cancela a captura.",
+            text=(
+                "O atalho é lido direto do teclado, então funciona com o Mu na frente. "
+                "Botões laterais do mouse também servem. Esc cancela a captura."
+            ),
             font=self.font_small,
             text_color=MIST,
             wraplength=430,
@@ -363,7 +388,7 @@ class SucoApp(ctk.CTk):
             text_color=BRASS,
             fg_color=INPUT,
             corner_radius=8,
-            width=92,
+            width=150,
             height=34,
         )
         label.pack(side="left", padx=(0, 8))
@@ -380,6 +405,159 @@ class SucoApp(ctk.CTk):
             command=lambda chosen=slot: self._begin_capture(chosen),
         ).pack(side="left")
         return row
+
+    def _build_output(self, parent) -> None:
+        card = self._card(parent, "ENVIO PARA O MU")
+        ctk.CTkLabel(
+            card,
+            text="Modo",
+            font=self.font_body,
+            text_color=FOAM,
+            anchor="w",
+        ).pack(fill="x", padx=14)
+        labels = [SEND_LABELS[name] for name in SEND_METHODS]
+        self.method_menu = ctk.CTkOptionMenu(
+            card,
+            values=labels,
+            command=self._on_method,
+            font=self.font_small,
+            fg_color=INPUT,
+            button_color=TEAL,
+            button_hover_color="#17645F",
+            dropdown_fg_color=CARD,
+            dropdown_text_color=FOAM,
+            text_color=FOAM,
+        )
+        self.method_menu.set(SEND_LABELS[self.config.send_method])
+        self.method_menu.pack(fill="x", padx=14, pady=(4, 8))
+        title_row = ctk.CTkFrame(card, fg_color="transparent")
+        title_row.pack(fill="x", padx=14, pady=(0, 4))
+        ctk.CTkLabel(
+            title_row,
+            text="Janela",
+            font=self.font_body,
+            text_color=FOAM,
+            width=70,
+            anchor="w",
+        ).pack(side="left")
+        self.window_box = ctk.CTkComboBox(
+            title_row,
+            values=self._window_choices(self.config.window_title),
+            font=self.font_small,
+            fg_color=INPUT,
+            border_color=INPUT_EDGE,
+            button_color=TEAL,
+            button_hover_color="#17645F",
+            dropdown_fg_color=CARD,
+            dropdown_text_color=FOAM,
+            text_color=FOAM,
+            command=lambda _value: self._on_window_commit(),
+        )
+        self.window_box.set(self.config.window_title)
+        self.window_box.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.window_box.bind("<FocusOut>", lambda _event: self._on_window_commit())
+        self.window_box.bind("<Return>", lambda _event: self._on_window_commit())
+        ctk.CTkButton(
+            title_row,
+            text="Atualizar",
+            width=100,
+            height=32,
+            font=self.font_small,
+            fg_color=TEAL,
+            hover_color="#17645F",
+            text_color=FOAM,
+            command=self._refresh_windows,
+        ).pack(side="left")
+        ctk.CTkLabel(
+            card,
+            text="A mensagem (PostMessage) chega na janela mesmo sem ela estar em foco.",
+            font=self.font_small,
+            text_color=MIST,
+            wraplength=430,
+            justify="left",
+            anchor="w",
+        ).pack(fill="x", padx=14, pady=(2, 6))
+        self.diag_label = ctk.CTkLabel(
+            card,
+            text="Atalho: nenhum detectado ainda.",
+            font=self.font_body,
+            text_color=TEAL_SOFT,
+            wraplength=430,
+            justify="left",
+            anchor="w",
+        )
+        self.diag_label.pack(fill="x", padx=14, pady=(0, 6))
+        ctk.CTkButton(
+            card,
+            text="Testar",
+            height=36,
+            font=self.font_body,
+            fg_color=BLOOD,
+            hover_color="#8E1C30",
+            text_color=FOAM,
+            command=self._test_send,
+        ).pack(fill="x", padx=14, pady=(0, 12))
+
+    def _window_choices(self, current: str) -> list[str]:
+        values: list[str] = []
+        for title in (current, "MU", *list_window_titles()):
+            if title and title not in values:
+                values.append(title)
+        return values
+
+    def _refresh_windows(self) -> None:
+        current = self.window_box.get().strip() or self.config.window_title
+        self.window_box.configure(values=self._window_choices(current))
+        self.window_box.set(current)
+
+    def _method_name(self) -> str:
+        label = self.method_menu.get()
+        for name, text in SEND_LABELS.items():
+            if text == label:
+                return name
+        return parse_send_method(label)
+
+    def _on_method(self, _label: str | None = None) -> None:
+        if not hasattr(self, "repeater"):
+            return
+        self._commit_or_revert(
+            lambda: self.method_menu.set(SEND_LABELS[self.config.send_method])
+        )
+
+    def _on_window_commit(self) -> None:
+        if not hasattr(self, "repeater"):
+            return
+
+        def revert() -> None:
+            self.window_box.set(self.config.window_title)
+
+        self._commit_or_revert(revert)
+
+    def _note_hotkey(self, name: str) -> None:
+        label = display_hotkey(name)
+        self.diag_label.configure(text=f"Atalho detectado: {label}", text_color=TEAL_SOFT)
+        self.log.write(f"atalho detectado: {name}")
+
+    def _test_send(self) -> None:
+        try:
+            self._commit()
+        except ConfigError as exc:
+            self._show_form_message(str(exc), error=True)
+            return
+        except OSError as exc:
+            self._show_form_message(f"Não consegui salvar a configuração: {exc}", error=True)
+            return
+        enabled = [item.key for item in self.config.keys if item.enabled]
+        key = enabled[0] if enabled else "q"
+        try:
+            self.repeater.sender.tap(key, self.config.hold_ms)
+        except Exception as exc:
+            self.diag_label.configure(text=f"Teste falhou: {exc}", text_color=BLOOD_BRIGHT)
+            return
+        self.diag_label.configure(
+            text=f"Teste enviado: {key.upper()} · {SEND_LABELS[self.config.send_method]}",
+            text_color=TEAL_SOFT,
+        )
 
     def _build_actions(self) -> None:
         self.form_message = ctk.CTkLabel(
@@ -430,6 +608,15 @@ class SucoApp(ctk.CTk):
             anchor="w",
         )
         self.path_label.pack(fill="x", pady=(4, 0))
+        ctk.CTkLabel(
+            footer,
+            text=f"Log em {self.log.path}",
+            font=self.font_small,
+            text_color=BRASS,
+            wraplength=470,
+            justify="left",
+            anchor="w",
+        ).pack(fill="x", pady=(2, 0))
 
     def _card(self, parent, title: str) -> ctk.CTkFrame:
         card = ctk.CTkFrame(
@@ -533,8 +720,8 @@ class SucoApp(ctk.CTk):
             toggle_hotkey=toggle,
             start_hotkey=start,
             stop_hotkey=stop,
-            send_method=self.config.send_method,
-            window_title=self.config.window_title,
+            send_method=parse_send_method(self._method_name()),
+            window_title=parse_window_title(self.window_box.get()),
         )
 
     def _on_switch(self, key: str) -> None:

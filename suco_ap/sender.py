@@ -145,9 +145,9 @@ class KeySender:
         self._user32 = None
 
     def tap(self, key: str, hold_ms: int) -> None:
-        self._require_windows()
         method = self.method
         try:
+            self._require_windows()
             if method == "message":
                 self._tap_message(key, hold_ms)
             elif method == "keybd_event":
